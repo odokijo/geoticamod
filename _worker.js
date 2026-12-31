@@ -1326,19 +1326,20 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
         tcpSocket.closed.catch(e => console.log("retry closed error", e)).finally(() => safeCloseWebSocket(webSocket));
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
     }
-    // Bungkus eksekusi utama dengan try-catch:
-try {
-    const tcpSocket = await connectAndWrite(addressRemote, portRemote);
-    remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
-} catch (err) {
-    log('Initial connection failed, trying proxy...', err);
+      // Bungkus eksekusi utama dengan try-catch:
     try {
-        await retry();
-    } catch (retryErr) {
-        log('Retry failed', retryErr);
-        safeCloseWebSocket(webSocket);
+        const tcpSocket = await connectAndWrite(addressRemote, portRemote);
+        remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
+    } catch (err) {
+        log('Initial connection failed, trying proxy...', err);
+        try {
+            await retry();
+        } catch (retryErr) {
+            log('Retry failed', retryErr);
+            safeCloseWebSocket(webSocket);
+        }
     }
-}
+} // <--- TAMBAHKAN KURUNG KURAWAL TUTUP INI
 
 
 function createReadableWebSocketStream(webSocketServer, earlyDataHeader, log) {
