@@ -1201,7 +1201,8 @@ function parseP3Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-            const dv = new DataView(buffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
+                        const ipv6Slice = buffer.slice(addressValueIndex, addressValueIndex + addressLength);
+            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1244,7 +1245,8 @@ function parseP2Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-            const dv = new DataView(buffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
+                        const ipv6Slice = buffer.slice(addressValueIndex, addressValueIndex + addressLength);
+            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1282,7 +1284,8 @@ function parseP1Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-            const dv = new DataView(dataBuffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
+                        const ipv6Slice = dataBuffer.slice(addressValueIndex, addressValueIndex + addressLength);
+            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1325,7 +1328,7 @@ async function remoteSocketToWS(remoteSocket, webSocket, responseHeader, retry, 
 
 async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawClientData, webSocket, responseHeader, log) {
     async function connectAndWrite(address, port) {
-        const tcpSocket = connect({ hostname: address, port });
+        const tcpSocket = connect({ hostname: address, port: Number(port) });
         remoteSocket.value = tcpSocket;
         log('connected to ' + address + ':' + port);
         const writer = tcpSocket.writable.getWriter();
@@ -1333,17 +1336,18 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
         writer.releaseLock();
         return tcpSocket;
     }
+
     async function retry() {
-        const targetHost = (prxIP ? prxIP.split(/[:=-]/)[0] : addressRemote);
-        const targetPort = (prxIP ? parseInt(prxIP.split(/[:=-]/)[1]) : portRemote);
-        const tcpSocket = await connectAndWrite(
-            globalThis.pxip?.split(/[:=-]/)[0] || targetHost,
-            globalThis.pxip?.split(/[:=-]/)[1] || targetPort
-        );
+        const proxyStr = globalThis.pxip || prxIP || "";
+        const parts = proxyStr.split(/[:=-]/);
+        const targetHost = parts[0] || addressRemote;
+        const targetPort = parts[1] ? parseInt(parts[1], 10) : Number(portRemote);
+
+        const tcpSocket = await connectAndWrite(targetHost, targetPort);
         tcpSocket.closed.catch(e => console.log("retry closed error", e)).finally(() => safeCloseWebSocket(webSocket));
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
     }
-      // Bungkus eksekusi utama dengan try-catch:
+
     try {
         const tcpSocket = await connectAndWrite(addressRemote, portRemote);
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
@@ -1356,7 +1360,7 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
             safeCloseWebSocket(webSocket);
         }
     }
-} // <--- TAMBAHKAN KURUNG KURAWAL TUTUP INI
+}
 
 
 function createReadableWebSocketStream(webSocketServer, earlyDataHeader, log) {
