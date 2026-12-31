@@ -8,10 +8,9 @@
 // ============================================
 const CONFIG = {
     vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
-    proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt",
-    checkApiUrl: "https://cprx-ku5.vercel.app/api/check",
-    cacheTTL: 300000, // 5 menit dalam milidetik
-};
+    proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
+checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
+
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
 // ============================================
@@ -1447,52 +1446,61 @@ async function websocketHandler(request) {
 
     readableWebSocketStream.pipeTo(new WritableStream({
         async write(chunk, controller) {
-            if (isDNS && udpStreamWrite) return udpStreamWrite(chunk);
-            if (remoteSocketWrapper.value) {
-                const writer = remoteSocketWrapper.value.writable.getWriter();
-                await writer.write(chunk);
-                writer.releaseLock();
-                return;
+            try {
+                if (isDNS && udpStreamWrite) return udpStreamWrite(chunk);
+                if (remoteSocketWrapper.value) {
+                    const writer = remoteSocketWrapper.value.writable.getWriter();
+                    await writer.write(chunk);
+                    writer.releaseLock();
+                    return;
+                }
+
+                const bufferChunk = new Uint8Array(chunk);
+                const protocol = await detectProtocol(bufferChunk);
+                let protocolHeader;
+
+                if (protocol === PROTOCOLS.P1) protocolHeader = parseP1Header(bufferChunk);
+                else if (protocol === PROTOCOLS.P2) protocolHeader = parseP2Header(bufferChunk);
+                else if (protocol === PROTOCOLS.P4) protocolHeader = await parseP4Header(bufferChunk);
+                else if (protocol === PROTOCOLS.P3) protocolHeader = parseP3Header(bufferChunk);
+                else {
+                    parseUnknownHeader(bufferChunk);
+                    throw new Error("Unknown Protocol!");
+                }
+
+                addressLog = protocolHeader.addressRemote;
+                portLog = protocolHeader.portRemote + ' -> ' + (protocolHeader.isUDP ? "UDP" : "TCP");
+                if (protocolHeader.hasError) throw new Error(protocolHeader.message);
+
+                if (protocolHeader.isUDP) {
+                    if (protocolHeader.portRemote === DNS_PORT) isDNS = true;
+                    else throw new Error("UDP only support for DNS port 53");
+                }
+
+                if (isDNS) {
+                    const { write } = await handleUDPOutbound(webSocket, protocolHeader.version, log);
+                    udpStreamWrite = write;
+                    udpStreamWrite(protocolHeader.rawClientData);
+                    return;
+                }
+
+                await handleTCPOutbound(remoteSocketWrapper, protocolHeader.addressRemote, protocolHeader.portRemote,
+                    protocolHeader.rawClientData, webSocket, protocolHeader.version, log);
+            } catch (err) {
+                log("Write stream error:", err.message || err);
+                safeCloseWebSocket(webSocket);
             }
-
-            const bufferChunk = new Uint8Array(chunk);
-            const protocol = await detectProtocol(bufferChunk);
-            let protocolHeader;
-
-            if (protocol === PROTOCOLS.P1) protocolHeader = parseP1Header(bufferChunk);
-            else if (protocol === PROTOCOLS.P2) protocolHeader = parseP2Header(bufferChunk);
-            else if (protocol === PROTOCOLS.P4) protocolHeader = await parseP4Header(bufferChunk);
-            else if (protocol === PROTOCOLS.P3) protocolHeader = parseP3Header(bufferChunk);
-            else {
-                parseUnknownHeader(bufferChunk);
-                throw new Error("Unknown Protocol!");
-            }
-
-            addressLog = protocolHeader.addressRemote;
-            portLog = protocolHeader.portRemote + ' -> ' + (protocolHeader.isUDP ? "UDP" : "TCP");
-            if (protocolHeader.hasError) throw new Error(protocolHeader.message);
-
-            if (protocolHeader.isUDP) {
-                if (protocolHeader.portRemote === DNS_PORT) isDNS = true;
-                else throw new Error("UDP only support for DNS port 53");
-            }
-
-            if (isDNS) {
-                const { write } = await handleUDPOutbound(webSocket, protocolHeader.version, log);
-                udpStreamWrite = write;
-                udpStreamWrite(protocolHeader.rawClientData);
-                return;
-            }
-
-            handleTCPOutbound(remoteSocketWrapper, protocolHeader.addressRemote, protocolHeader.portRemote,
-                protocolHeader.rawClientData, webSocket, protocolHeader.version, log);
         },
         close() { log('readableWebSocketStream closed'); },
         abort(reason) { log('readableWebSocketStream aborted', JSON.stringify(reason)); },
-    })).catch((err) => log("pipeTo error", err));
+    })).catch((err) => {
+        log("pipeTo error", err);
+        safeCloseWebSocket(webSocket);
+    });
 
     return new Response(null, { status: 101, webSocket: client });
 }
+
 
 export default {
     async fetch(request, env, ctx) {
@@ -1507,6 +1515,65 @@ export default {
                         "Cache-Control": "public, max-age=3600"
                     }
                 });
+            }
+
+            if (url.pathname === "/api/check") {
+                const target = url.searchParams.get("ip");
+                if (!target) {
+                    return new Response(JSON.stringify({ proxyip: false, message: "Missing ip parameter" }), {
+                        status: 400,
+                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+                    });
+                }
+
+                const [ip, portStr] = target.split(":");
+                const port = parseInt(portStr) || 443;
+                const startTime = Date.now();
+
+                try {
+                    const socket = connect({ hostname: ip, port: port });
+                    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
+                    await Promise.race([socket.opened, timeout]);
+                    const delay = Date.now() - startTime;
+                    await socket.close();
+
+                    let geoInfo = {};
+                    try {
+                        const geoRes = await fetch(`http://ip-api.com{ip}?fields=status,country,countryCode,regionName,city,isp,org,as`);
+                        if (geoRes.ok) {
+                            const geoData = await geoRes.json();
+                            if (geoData.status === "success") {
+                                geoInfo = {
+                                    country: geoData.countryCode || geoData.country || "",
+                                    region: geoData.regionName || "",
+                                    city: geoData.city || "",
+                                    asOrganization: geoData.isp || geoData.org || "",
+                                    asn: geoData.as ? geoData.as.split(" ")[0] : ""
+                                };
+                            }
+                        }
+                    } catch (_) {}
+
+                    return new Response(JSON.stringify({
+                        proxyip: true,
+                        ip: ip,
+                        port: port,
+                        delay: delay + "ms",
+                        ...geoInfo
+                    }), {
+                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+                    });
+                } catch (e) {
+                    return new Response(JSON.stringify({
+                        proxyip: false,
+                        ip: ip,
+                        port: port,
+                        delay: "N/A",
+                        error: e.message
+                    }), {
+                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+                    });
+                }
             }
             
             if (upgradeHeader === "websocket") {
