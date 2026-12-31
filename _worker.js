@@ -9,7 +9,7 @@
 const CONFIG = {
     vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
     proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
-checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
+checkApiUrl: "/api/check", cacheTTL: 300000, 5 menit dalam milidetik };
 }; // <--- PASTIKAN TANDA KURUNG KURAWAL DAN TITIK KOMA INI ADA!
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
@@ -1326,6 +1326,7 @@ async function remoteSocketToWS(remoteSocket, webSocket, responseHeader, retry, 
     }
 }
 
+
 async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawClientData, webSocket, responseHeader, log) {
     async function connectAndWrite(address, port) {
         const tcpSocket = connect({ hostname: address, port: Number(port) });
@@ -1337,30 +1338,38 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
         return tcpSocket;
     }
 
-    async function retry() {
-        const proxyStr = globalThis.pxip || prxIP || "";
-        const parts = proxyStr.split(/[:=-]/);
-        const targetHost = parts[0] || addressRemote;
-        const targetPort = parts[1] ? parseInt(parts[1], 10) : Number(portRemote);
+    const proxyStr = globalThis.pxip || prxIP || "";
+    const parts = proxyStr.split(/[:=-]/);
+    const proxyHost = parts[0];
+    const proxyPort = parts[1] ? parseInt(parts[1], 10) : null;
 
-        const tcpSocket = await connectAndWrite(targetHost, targetPort);
-        tcpSocket.closed.catch(e => console.log("retry closed error", e)).finally(() => safeCloseWebSocket(webSocket));
+    async function fallbackDirect() {
+        const tcpSocket = await connectAndWrite(addressRemote, portRemote);
+        tcpSocket.closed.catch(e => console.log("fallback closed error", e)).finally(() => safeCloseWebSocket(webSocket));
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
     }
 
     try {
-        const tcpSocket = await connectAndWrite(addressRemote, portRemote);
-        remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
+        if (proxyHost && proxyPort) {
+            // Langsung tembak lewat ProxyIP (sama seperti cara kerja script lama)
+            const tcpSocket = await connectAndWrite(proxyHost, proxyPort);
+            remoteSocketToWS(tcpSocket, webSocket, responseHeader, fallbackDirect, log);
+        } else {
+            // Jika tidak ada ProxyIP di path, baru konek direct
+            const tcpSocket = await connectAndWrite(addressRemote, portRemote);
+            remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
+        }
     } catch (err) {
-        log('Initial connection failed, trying proxy...', err);
+        log('Primary connection failed, trying fallback...', err);
         try {
-            await retry();
-        } catch (retryErr) {
-            log('Retry failed', retryErr);
+            await fallbackDirect();
+        } catch (fallbackErr) {
+            log('Fallback failed', fallbackErr);
             safeCloseWebSocket(webSocket);
         }
     }
 }
+
 
 
 function createReadableWebSocketStream(webSocketServer, earlyDataHeader, log) {
@@ -1601,13 +1610,14 @@ export default {
             if (upgradeHeader === "websocket") {
     prxIP = "";
     globalThis.pxip = "";
-    const proxyFromPath = await getProxyFromPath(url.pathname);
-    // ... kode selanjutnya
-                const pxip = url.pathname.match(/^\/(.+[:=-]\d+)$/);
-                if (pxip) globalThis.pxip = pxip[1];
-                return await websocketHandler(request);
-            }
-            
+    const cleanPath = decodeURIComponent(url.pathname);
+    const proxyFromPath = await getProxyFromPath(cleanPath);
+    if (proxyFromPath) prxIP = proxyFromPath;
+    const pxip = cleanPath.match(/^\/([\d\.]+)[:=-](\d+)$/);
+    if (pxip) globalThis.pxip = pxip[1] + ":" + pxip[2];
+    return await websocketHandler(request);
+}
+      
             return new Response("Not Found", { status: 404 });
         } catch (err) {
             return new Response('Error: ' + err.toString(), { status: 500 });
