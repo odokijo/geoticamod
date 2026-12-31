@@ -9,7 +9,7 @@
 const CONFIG = {
     vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
     proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
-checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
+checkApiUrl: "/api/check", cacheTTL: 300000, 5 menit dalam milidetik };
 }; // <--- PASTIKAN TANDA KURUNG KURAWAL DAN TITIK KOMA INI ADA!
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
@@ -1557,7 +1557,7 @@ export default {
 
                     let geoInfo = {};
                     try {
-                        const geoRes = await fetch(`http://ip-api.com{ip}?fields=status,country,countryCode,regionName,city,isp,org,as`);
+                        const geoRes = await fetch("http://ip-api.com" + "/json/" + ip + "?fields=status,country,countryCode,regionName,city,isp,org,as");
                         if (geoRes.ok) {
                             const geoData = await geoRes.json();
                             if (geoData.status === "success") {
@@ -1595,8 +1595,10 @@ export default {
             }
             
             if (upgradeHeader === "websocket") {
-                const proxyFromPath = await getProxyFromPath(url.pathname);
-                if (proxyFromPath) prxIP = proxyFromPath;
+    prxIP = "";
+    globalThis.pxip = "";
+    const proxyFromPath = await getProxyFromPath(url.pathname);
+    // ... kode selanjutnya
                 const pxip = url.pathname.match(/^\/(.+[:=-]\d+)$/);
                 if (pxip) globalThis.pxip = pxip[1];
                 return await websocketHandler(request);
