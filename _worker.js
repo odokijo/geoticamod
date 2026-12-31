@@ -7,7 +7,7 @@
 // ⚙️ KONFIGURASI UTAMA - EDIT DI SINI SAJA
 // ============================================
 const CONFIG = {
-    vmessUUID: "3b01a777-55e7-49f6-8637-d94ee69607c6",
+    vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
     proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt",
     checkApiUrl: "https://cprx-ku5.vercel.app/api/check",
     cacheTTL: 300000, // 5 menit dalam milidetik
@@ -941,7 +941,7 @@ async function getProxyFromPath(pathname) {
             if (regionProxies.length > 0) return regionProxies[Math.floor(Math.random() * regionProxies.length)];
         }
     }
-    const ipPortMatch = pathname.match(/^\/([\d\.]+)[:=:-](\d+)$/);
+    const ipPortMatch = pathname.match(/^\/([\d\.]+)[:=-](\d+)$/);
     if (ipPortMatch) return ipPortMatch[1] + ':' + ipPortMatch[2];
     return null;
 }
@@ -1086,7 +1086,8 @@ async function detectProtocol(buffer) {
         }
     }
     const uuidCheck = buffer.slice(1, 17);
-    const hexString = arrayBufferToHex(uuidCheck.buffer);
+const hexString = arrayBufferToHex(uuidCheck); // Hapus .buffer
+
     if (DETECTION_PATTERNS.UUID_V4_REGEX.test(hexString)) return PROTOCOLS.P2;
     return PROTOCOLS.P3;
 }
@@ -1098,7 +1099,7 @@ async function isVMess(buffer) {
         const auth_id = buffer.subarray(0, 16);
         const len_encrypted = buffer.subarray(16, 34);
         const nonce = buffer.subarray(34, 42);
-        const key = md5(uuidBytes, str2arr("c48619fe-8f02-49e0-b9e9-edf763e17e21"));
+        const key = md5(uuidBytes, str2arr("07f73505-a0c1-59a8-a2cf-849ebbeb5c96"));
         const header_length_key = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_KEY, auth_id, nonce]).subarray(0, 16);
         const header_length_nonce = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_IV, auth_id, nonce]).subarray(0, 12);
         const decryptedLen = await aesGcmDecrypt(header_length_key, header_length_nonce, len_encrypted, auth_id);
@@ -1120,7 +1121,7 @@ async function parseP4Header(buffer) {
     if (remaining.length < 8) throw new Error("Data too short for VMess Nonce");
     const nonce = remaining.subarray(0, 8);
     remaining = remaining.subarray(8);
-    const key = md5(uuidBytes, str2arr("c48619fe-8f02-49e0-b9e9-edf763e17e21"));
+    const key = md5(uuidBytes, str2arr("07f73505-a0c1-59a8-a2cf-849ebbeb5c96"));
     const mainKey = key;
     const header_length_key = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_KEY, auth_id, nonce]).subarray(0, 16);
     const header_length_nonce = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_IV, auth_id, nonce]).subarray(0, 12);
@@ -1325,9 +1326,20 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
         tcpSocket.closed.catch(e => console.log("retry closed error", e)).finally(() => safeCloseWebSocket(webSocket));
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
     }
+    // Bungkus eksekusi utama dengan try-catch:
+try {
     const tcpSocket = await connectAndWrite(addressRemote, portRemote);
     remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
+} catch (err) {
+    log('Initial connection failed, trying proxy...', err);
+    try {
+        await retry();
+    } catch (retryErr) {
+        log('Retry failed', retryErr);
+        safeCloseWebSocket(webSocket);
+    }
 }
+
 
 function createReadableWebSocketStream(webSocketServer, earlyDataHeader, log) {
     let readableStreamCancel = false;
