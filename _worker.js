@@ -10,6 +10,7 @@ const CONFIG = {
     vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
     proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
 checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
+}; // <--- PASTIKAN TANDA KURUNG KURAWAL DAN TITIK KOMA INI ADA!
 
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
