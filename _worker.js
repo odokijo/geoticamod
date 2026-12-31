@@ -11,7 +11,6 @@ const CONFIG = {
     proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
 checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
 }; // <--- PASTIKAN TANDA KURUNG KURAWAL DAN TITIK KOMA INI ADA!
-
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
 // ============================================
@@ -548,23 +547,40 @@ const UI_HTML = `<!DOCTYPE html>
             return prefix + ' ' + code + ' - ' + provider;
         }
 
+
         function generateVmess(proxy) {
             const path = '/' + proxy.ip + '=' + proxy.port;
             const name = buildConfigName(VMS_LBL, proxy);
-            const vmessObj = { v: "2", ps: name, add: host, port: 443, id: uuid, aid: "0", scy: "zero", net: "ws", type: "none", host: host, path: path, tls: "tls", sni: host };
+            const vmessObj = { 
+                v: "2", 
+                ps: name, 
+                add: host, 
+                port: 443, 
+                id: uuid, 
+                aid: "0", 
+                scy: "zero", 
+                net: "ws", 
+                type: "none", 
+                host: host, 
+                path: path, 
+                tls: "tls", 
+                sni: host, 
+                alpn: "h2,http/1.1", 
+                fp: "randomized" 
+            };
             return VMS_PRE + btoa(JSON.stringify(vmessObj));
         }
 
         function generateVless(proxy) {
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
             const name = buildConfigName(VLS_LBL, proxy);
-            return VLS_PRE + uuid + "@" + host + ":443?encryption=none&security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "#" + encodeURIComponent(name);
+            return VLS_PRE + uuid + "@" + host + ":443?encryption=none&security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "&alpn=h2%2Chttp%2F1.1&fp=randomized#" + encodeURIComponent(name);
         }
 
         function generateTrojan(proxy) {
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
             const name = buildConfigName(TRJ_LBL, proxy);
-            return TRJ_PRE + uuid + "@" + host + ":443?security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "#" + encodeURIComponent(name);
+            return TRJ_PRE + uuid + "@" + host + ":443?security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "&alpn=h2%2Chttp%2F1.1&fp=randomized#" + encodeURIComponent(name);
         }
 
         function generateShadowsocks(proxy) {
@@ -573,8 +589,9 @@ const UI_HTML = `<!DOCTYPE html>
             const encodedAuth = btoa(method + ':' + password);
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
             const name = buildConfigName(SS_LBL, proxy);
-            return 'ss://' + encodedAuth + '@' + host + ':443?path=' + path + '&security=tls&host=' + host + '&type=ws&sni=' + host + '#' + encodeURIComponent(name);
+            return 'ss://' + encodedAuth + '@' + host + ':443?path=' + path + '&security=tls&host=' + host + '&type=ws&sni=' + host + '&alpn=h2%2Chttp%2F1.1&fp=randomized#' + encodeURIComponent(name);
         }
+
 
         function toggleDropdown(id) {
             const dropdown = document.getElementById('drop-' + id);
