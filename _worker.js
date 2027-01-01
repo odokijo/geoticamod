@@ -7,10 +7,11 @@
 // ⚙️ KONFIGURASI UTAMA - EDIT DI SINI SAJA
 // ============================================
 const CONFIG = {
-    vmessUUID: "d342d11e-d424-4583-b36e-524ab1f0afa4",
-    proxyListUrl: "https://raw.githubusercontent.com/papapapapdelesia/Emilia/refs/heads/main/Data/Country-ALIVE.txt", // <-- Tetap gunakan URL GitHub Raw asli dari file Anda! 
-checkApiUrl: "/api/check", cacheTTL: 300000, // 5 menit dalam milidetik };
-}; // <--- PASTIKAN TANDA KURUNG KURAWAL DAN TITIK KOMA INI ADA!
+    vmessUUID: "3b01a777-55e7-49f6-8637-d94ee69607c6",
+    proxyListUrl: "https://raw.githubusercontent.com/jaka1m/botak/refs/heads/main/cek/proxyList.txt",
+    checkApiUrl: "https://cprx-ku5.vercel.app/api/check",
+    cacheTTL: 300000, // 5 menit dalam milidetik
+};
 // ============================================
 // AKHIR KONFIGURASI - JANGAN UBAH DI BAWAH INI
 // ============================================
@@ -132,28 +133,6 @@ const UI_HTML = `<!DOCTYPE html>
             background: rgba(59, 130, 246, 0.2);
             color: #60a5fa;
             border: 1px solid rgba(59, 130, 246, 0.4);
-        }
-
-        .status-delay {
-            background: rgba(251, 191, 36, 0.15);
-            color: #fbbf24;
-            border: 1px solid rgba(251, 191, 36, 0.3);
-            font-family: ui-monospace, SFMono-Regular, monospace;
-        }
-        .status-delay.fast {
-            background: rgba(16, 185, 129, 0.15);
-            color: #10b981;
-            border-color: rgba(16, 185, 129, 0.35);
-        }
-        .status-delay.medium {
-            background: rgba(251, 191, 36, 0.15);
-            color: #fbbf24;
-            border-color: rgba(251, 191, 36, 0.35);
-        }
-        .status-delay.slow {
-            background: rgba(251, 191, 36, 0.15);
-            color: #fbbf24;
-            border-color: rgba(251, 191, 36, 0.35);
         }
         
         .info-row {
@@ -540,47 +519,20 @@ const UI_HTML = `<!DOCTYPE html>
             }
         }
 
-        // ====== Fungsi bantu: susun nama config dengan kode negara + provider ======
-        function buildConfigName(prefix, proxy) {
-            const code = (proxy.countryCode || '').toUpperCase();
-            const provider = (proxy.isp && proxy.isp !== '-') ? proxy.isp : 'Unknown';
-            return prefix + ' ' + code + ' - ' + provider;
-        }
-
-
         function generateVmess(proxy) {
             const path = '/' + proxy.ip + '=' + proxy.port;
-            const name = buildConfigName(VMS_LBL, proxy);
-            const vmessObj = { 
-                v: "2", 
-                ps: name, 
-                add: host, 
-                port: 443, 
-                id: uuid, 
-                aid: "0", 
-                scy: "zero", 
-                net: "ws", 
-                type: "none", 
-                host: host, 
-                path: path, 
-                tls: "tls", 
-                sni: host, 
-                alpn: "h2,http/1.1", 
-                fp: "randomized" 
-            };
+            const vmessObj = { v: "2", ps: VMS_LBL + " " + proxy.country + " - " + proxy.isp, add: host, port: 443, id: uuid, aid: "0", scy: "zero", net: "ws", type: "none", host: host, path: path, tls: "tls", sni: host };
             return VMS_PRE + btoa(JSON.stringify(vmessObj));
         }
 
         function generateVless(proxy) {
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
-            const name = buildConfigName(VLS_LBL, proxy);
-            return VLS_PRE + uuid + "@" + host + ":443?encryption=none&security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "&alpn=h2%2Chttp%2F1.1&fp=randomized#" + encodeURIComponent(name);
+            return VLS_PRE + uuid + "@" + host + ":443?encryption=none&security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "#" + encodeURIComponent(VLS_LBL + " " + proxy.country);
         }
 
         function generateTrojan(proxy) {
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
-            const name = buildConfigName(TRJ_LBL, proxy);
-            return TRJ_PRE + uuid + "@" + host + ":443?security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "&alpn=h2%2Chttp%2F1.1&fp=randomized#" + encodeURIComponent(name);
+            return TRJ_PRE + uuid + "@" + host + ":443?security=tls&type=ws&host=" + host + "&path=" + path + "&sni=" + host + "#" + encodeURIComponent(TRJ_LBL + " " + proxy.country);
         }
 
         function generateShadowsocks(proxy) {
@@ -588,10 +540,8 @@ const UI_HTML = `<!DOCTYPE html>
             const password = uuid;
             const encodedAuth = btoa(method + ':' + password);
             const path = encodeURIComponent('/' + proxy.ip + '=' + proxy.port);
-            const name = buildConfigName(SS_LBL, proxy);
-            return 'ss://' + encodedAuth + '@' + host + ':443?path=' + path + '&security=tls&host=' + host + '&type=ws&sni=' + host + '&alpn=h2%2Chttp%2F1.1&fp=randomized#' + encodeURIComponent(name);
+            return 'ss://' + encodedAuth + '@' + host + ':443?path=' + path + '&security=tls&host=' + host + '&type=ws&sni=' + host + '#' + encodeURIComponent(SS_LBL + " " + proxy.country);
         }
-
 
         function toggleDropdown(id) {
             const dropdown = document.getElementById('drop-' + id);
@@ -609,23 +559,19 @@ const UI_HTML = `<!DOCTYPE html>
             
             const statusColor = info.status === 'ACTIVE' ? 'text-green-400' : 'text-red-400';
             const modalTextColor = bodyElement.classList.contains('light') ? '#0f172a' : '#f1f5f9';
-            const delayText = (info.delay && info.delay !== 'N/A') 
-                ? (String(info.delay).toLowerCase().includes('ms') ? info.delay : info.delay + 'ms') 
-                : 'N/A';
             
             content.innerHTML = 
                 '<span class="modal-close" onclick="closeInfoModal()">&times;</span>' +
                 '<div class="flex items-center gap-2 mb-4">' +
                     '<span class="text-2xl">' + getFlagEmoji(proxy.countryCode) + '</span>' +
                     '<div>' +
-                        '<h3 class="font-bold text-lg" style="color: ' + modalTextColor + ';">' + proxy.country + ' <span class="text-xs font-mono text-slate-400">(' + (proxy.countryCode || '').toUpperCase() + ')</span></h3>' +
+                        '<h3 class="font-bold text-lg" style="color: ' + modalTextColor + ';">' + proxy.country + '</h3>' +
                         '<p class="text-xs font-mono text-slate-400">' + proxy.ip + ':' + proxy.port + '</p>' +
-                        '<p class="text-[11px] text-emerald-400 font-semibold mt-0.5">' + (proxy.isp || '-') + '</p>' +
                     '</div>' +
                 '</div>' +
                 '<div class="space-y-2">' +
                     '<div class="info-row"><span class="info-label">Status</span><span class="info-value ' + statusColor + '">' + (info.status || 'Unknown') + '</span></div>' +
-                    '<div class="info-row"><span class="info-label">Delay</span><span class="info-value font-mono">' + delayText + '</span></div>' +
+                    '<div class="info-row"><span class="info-label">Delay</span><span class="info-value font-mono">' + (info.delay || 'N/A') + '</span></div>' +
                     '<div class="info-row"><span class="info-label">ISP / Organization</span><span class="info-value">' + (info.isp || info.org || '-') + '</span></div>' +
                     '<div class="info-row"><span class="info-label">ASN</span><span class="info-value font-mono">' + (info.asn || '-') + '</span></div>' +
                     '<div class="info-row"><span class="info-label">Country (Check)</span><span class="info-value">' + (info.country || '-') + '</span></div>' +
@@ -677,35 +623,12 @@ const UI_HTML = `<!DOCTYPE html>
                 setTimeout(() => { btn.innerHTML = original; }, 1500);
             });
         }
-
-        function getDelayColorClass(delay) {
-            const num = parseFloat(delay);
-            if (isNaN(num)) return '';
-            if (num < 1000) return 'fast';   // hijau (di bawah 1000ms)
-            return 'slow';                    // kuning (1000ms ke atas)
-        }
         
         function getStatusHtml(proxy) {
-            let statusHtml;
-            if (!proxy.status) {
-                statusHtml = '<div class="status-badge status-checking"><i class="fas fa-spinner fa-pulse"></i><span>Checking...</span></div>';
-            } else if (proxy.status === 'ACTIVE') {
-                statusHtml = '<div class="status-badge status-active"><i class="fas fa-check-circle"></i><span>ACTIVE</span></div>';
-            } else if (proxy.status === 'ERROR') {
-                statusHtml = '<div class="status-badge status-inactive"><i class="fas fa-exclamation-triangle"></i><span>ERROR</span></div>';
-            } else {
-                statusHtml = '<div class="status-badge status-inactive"><i class="fas fa-times-circle"></i><span>INACTIVE</span></div>';
-            }
-
-            let delayHtml = '';
-            if (proxy.status === 'ACTIVE' && proxy.delay && proxy.delay !== 'N/A') {
-                let delayText = String(proxy.delay);
-                if (!delayText.toLowerCase().includes('ms')) delayText += 'ms';
-                const colorClass = getDelayColorClass(proxy.delay);
-                delayHtml = '<div class="status-badge status-delay ' + colorClass + '"><i class="fas fa-bolt"></i><span>' + delayText + '</span></div>';
-            }
-
-            return '<div class="flex flex-col items-center gap-1">' + statusHtml + delayHtml + '</div>';
+            if (!proxy.status) return '<div class="status-badge status-checking"><i class="fas fa-spinner fa-pulse"></i><span>Checking...</span></div>';
+            if (proxy.status === 'ACTIVE') return '<div class="status-badge status-active"><i class="fas fa-check-circle"></i><span>ACTIVE</span></div>';
+            if (proxy.status === 'ERROR') return '<div class="status-badge status-inactive"><i class="fas fa-exclamation-triangle"></i><span>ERROR</span></div>';
+            return '<div class="status-badge status-inactive"><i class="fas fa-times-circle"></i><span>INACTIVE</span></div>';
         }
 
         function renderTable() {
@@ -727,8 +650,7 @@ const UI_HTML = `<!DOCTYPE html>
                         '<div class="flex items-center gap-3">' +
                             '<span class="text-xl md:text-2xl">' + getFlagEmoji(proxy.countryCode) + '</span>' +
                             '<div>' +
-                                '<div class="font-bold text-sm md:text-base">' + proxy.country + ' <span class="text-[10px] font-mono text-slate-400 bg-white/5 px-1.5 py-0.5 rounded">' + (proxy.countryCode || '').toUpperCase() + '</span></div>' +
-                                '<div class="text-[11px] text-emerald-400 font-semibold truncate max-w-[200px]" title="' + (proxy.isp || '') + '">' + (proxy.isp || '-') + '</div>' +
+                                '<div class="font-bold text-sm md:text-base">' + proxy.country + '</div>' +
                                 '<div class="text-[11px] text-slate-400 font-mono">' + proxy.ip + ':' + proxy.port + '</div>' +
                                 (checkInfo.proxyip ? '<div class="text-[10px] text-cyan-400 font-mono">\u2192 ' + checkInfo.proxyip + '</div>' : '') +
                             '</div>' +
@@ -958,7 +880,7 @@ async function getProxyFromPath(pathname) {
             if (regionProxies.length > 0) return regionProxies[Math.floor(Math.random() * regionProxies.length)];
         }
     }
-    const ipPortMatch = pathname.match(/^\/([\d\.]+)[:=-](\d+)$/);
+    const ipPortMatch = pathname.match(/^\/([\d\.]+)[:=:-](\d+)$/);
     if (ipPortMatch) return ipPortMatch[1] + ':' + ipPortMatch[2];
     return null;
 }
@@ -1103,8 +1025,7 @@ async function detectProtocol(buffer) {
         }
     }
     const uuidCheck = buffer.slice(1, 17);
-const hexString = arrayBufferToHex(uuidCheck); // Hapus .buffer
-
+    const hexString = arrayBufferToHex(uuidCheck.buffer);
     if (DETECTION_PATTERNS.UUID_V4_REGEX.test(hexString)) return PROTOCOLS.P2;
     return PROTOCOLS.P3;
 }
@@ -1116,7 +1037,7 @@ async function isVMess(buffer) {
         const auth_id = buffer.subarray(0, 16);
         const len_encrypted = buffer.subarray(16, 34);
         const nonce = buffer.subarray(34, 42);
-        const key = md5(uuidBytes, str2arr("07f73505-a0c1-59a8-a2cf-849ebbeb5c96"));
+        const key = md5(uuidBytes, str2arr("c48619fe-8f02-49e0-b9e9-edf763e17e21"));
         const header_length_key = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_KEY, auth_id, nonce]).subarray(0, 16);
         const header_length_nonce = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_IV, auth_id, nonce]).subarray(0, 12);
         const decryptedLen = await aesGcmDecrypt(header_length_key, header_length_nonce, len_encrypted, auth_id);
@@ -1138,7 +1059,7 @@ async function parseP4Header(buffer) {
     if (remaining.length < 8) throw new Error("Data too short for VMess Nonce");
     const nonce = remaining.subarray(0, 8);
     remaining = remaining.subarray(8);
-    const key = md5(uuidBytes, str2arr("07f73505-a0c1-59a8-a2cf-849ebbeb5c96"));
+    const key = md5(uuidBytes, str2arr("c48619fe-8f02-49e0-b9e9-edf763e17e21"));
     const mainKey = key;
     const header_length_key = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_KEY, auth_id, nonce]).subarray(0, 16);
     const header_length_nonce = kdf(key, [KDFSALT_CONST_VMESS_HEADER_PAYLOAD_LENGTH_AEAD_IV, auth_id, nonce]).subarray(0, 12);
@@ -1201,8 +1122,7 @@ function parseP3Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-                        const ipv6Slice = buffer.slice(addressValueIndex, addressValueIndex + addressLength);
-            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
+            const dv = new DataView(buffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1245,8 +1165,7 @@ function parseP2Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-                        const ipv6Slice = buffer.slice(addressValueIndex, addressValueIndex + addressLength);
-            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
+            const dv = new DataView(buffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1284,8 +1203,7 @@ function parseP1Header(buffer) {
             break;
         case ADDRESS_TYPES.IPV6:
             addressLength = 16;
-                        const ipv6Slice = dataBuffer.slice(addressValueIndex, addressValueIndex + addressLength);
-            const dv = new DataView(ipv6Slice.buffer, ipv6Slice.byteOffset, ipv6Slice.byteLength);
+            const dv = new DataView(dataBuffer.slice(addressValueIndex, addressValueIndex + addressLength).buffer);
             const ipv6 = [];
             for (let i = 0; i < 8; i++) ipv6.push(dv.getUint16(i * 2).toString(16));
             addressValue = ipv6.join(":");
@@ -1326,10 +1244,9 @@ async function remoteSocketToWS(remoteSocket, webSocket, responseHeader, retry, 
     }
 }
 
-
 async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawClientData, webSocket, responseHeader, log) {
     async function connectAndWrite(address, port) {
-        const tcpSocket = connect({ hostname: address, port: Number(port) });
+        const tcpSocket = connect({ hostname: address, port });
         remoteSocket.value = tcpSocket;
         log('connected to ' + address + ':' + port);
         const writer = tcpSocket.writable.getWriter();
@@ -1337,40 +1254,19 @@ async function handleTCPOutbound(remoteSocket, addressRemote, portRemote, rawCli
         writer.releaseLock();
         return tcpSocket;
     }
-
-    const proxyStr = globalThis.pxip || prxIP || "";
-    const parts = proxyStr.split(/[:=-]/);
-    const proxyHost = parts[0];
-    const proxyPort = parts[1] ? parseInt(parts[1], 10) : null;
-
-    async function fallbackDirect() {
-        const tcpSocket = await connectAndWrite(addressRemote, portRemote);
-        tcpSocket.closed.catch(e => console.log("fallback closed error", e)).finally(() => safeCloseWebSocket(webSocket));
+    async function retry() {
+        const targetHost = (prxIP ? prxIP.split(/[:=-]/)[0] : addressRemote);
+        const targetPort = (prxIP ? parseInt(prxIP.split(/[:=-]/)[1]) : portRemote);
+        const tcpSocket = await connectAndWrite(
+            globalThis.pxip?.split(/[:=-]/)[0] || targetHost,
+            globalThis.pxip?.split(/[:=-]/)[1] || targetPort
+        );
+        tcpSocket.closed.catch(e => console.log("retry closed error", e)).finally(() => safeCloseWebSocket(webSocket));
         remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
     }
-
-    try {
-        if (proxyHost && proxyPort) {
-            // Langsung tembak lewat ProxyIP (sama seperti cara kerja script lama)
-            const tcpSocket = await connectAndWrite(proxyHost, proxyPort);
-            remoteSocketToWS(tcpSocket, webSocket, responseHeader, fallbackDirect, log);
-        } else {
-            // Jika tidak ada ProxyIP di path, baru konek direct
-            const tcpSocket = await connectAndWrite(addressRemote, portRemote);
-            remoteSocketToWS(tcpSocket, webSocket, responseHeader, null, log);
-        }
-    } catch (err) {
-        log('Primary connection failed, trying fallback...', err);
-        try {
-            await fallbackDirect();
-        } catch (fallbackErr) {
-            log('Fallback failed', fallbackErr);
-            safeCloseWebSocket(webSocket);
-        }
-    }
+    const tcpSocket = await connectAndWrite(addressRemote, portRemote);
+    remoteSocketToWS(tcpSocket, webSocket, responseHeader, retry, log);
 }
-
-
 
 function createReadableWebSocketStream(webSocketServer, earlyDataHeader, log) {
     let readableStreamCancel = false;
@@ -1477,61 +1373,52 @@ async function websocketHandler(request) {
 
     readableWebSocketStream.pipeTo(new WritableStream({
         async write(chunk, controller) {
-            try {
-                if (isDNS && udpStreamWrite) return udpStreamWrite(chunk);
-                if (remoteSocketWrapper.value) {
-                    const writer = remoteSocketWrapper.value.writable.getWriter();
-                    await writer.write(chunk);
-                    writer.releaseLock();
-                    return;
-                }
-
-                const bufferChunk = new Uint8Array(chunk);
-                const protocol = await detectProtocol(bufferChunk);
-                let protocolHeader;
-
-                if (protocol === PROTOCOLS.P1) protocolHeader = parseP1Header(bufferChunk);
-                else if (protocol === PROTOCOLS.P2) protocolHeader = parseP2Header(bufferChunk);
-                else if (protocol === PROTOCOLS.P4) protocolHeader = await parseP4Header(bufferChunk);
-                else if (protocol === PROTOCOLS.P3) protocolHeader = parseP3Header(bufferChunk);
-                else {
-                    parseUnknownHeader(bufferChunk);
-                    throw new Error("Unknown Protocol!");
-                }
-
-                addressLog = protocolHeader.addressRemote;
-                portLog = protocolHeader.portRemote + ' -> ' + (protocolHeader.isUDP ? "UDP" : "TCP");
-                if (protocolHeader.hasError) throw new Error(protocolHeader.message);
-
-                if (protocolHeader.isUDP) {
-                    if (protocolHeader.portRemote === DNS_PORT) isDNS = true;
-                    else throw new Error("UDP only support for DNS port 53");
-                }
-
-                if (isDNS) {
-                    const { write } = await handleUDPOutbound(webSocket, protocolHeader.version, log);
-                    udpStreamWrite = write;
-                    udpStreamWrite(protocolHeader.rawClientData);
-                    return;
-                }
-
-                await handleTCPOutbound(remoteSocketWrapper, protocolHeader.addressRemote, protocolHeader.portRemote,
-                    protocolHeader.rawClientData, webSocket, protocolHeader.version, log);
-            } catch (err) {
-                log("Write stream error:", err.message || err);
-                safeCloseWebSocket(webSocket);
+            if (isDNS && udpStreamWrite) return udpStreamWrite(chunk);
+            if (remoteSocketWrapper.value) {
+                const writer = remoteSocketWrapper.value.writable.getWriter();
+                await writer.write(chunk);
+                writer.releaseLock();
+                return;
             }
+
+            const bufferChunk = new Uint8Array(chunk);
+            const protocol = await detectProtocol(bufferChunk);
+            let protocolHeader;
+
+            if (protocol === PROTOCOLS.P1) protocolHeader = parseP1Header(bufferChunk);
+            else if (protocol === PROTOCOLS.P2) protocolHeader = parseP2Header(bufferChunk);
+            else if (protocol === PROTOCOLS.P4) protocolHeader = await parseP4Header(bufferChunk);
+            else if (protocol === PROTOCOLS.P3) protocolHeader = parseP3Header(bufferChunk);
+            else {
+                parseUnknownHeader(bufferChunk);
+                throw new Error("Unknown Protocol!");
+            }
+
+            addressLog = protocolHeader.addressRemote;
+            portLog = protocolHeader.portRemote + ' -> ' + (protocolHeader.isUDP ? "UDP" : "TCP");
+            if (protocolHeader.hasError) throw new Error(protocolHeader.message);
+
+            if (protocolHeader.isUDP) {
+                if (protocolHeader.portRemote === DNS_PORT) isDNS = true;
+                else throw new Error("UDP only support for DNS port 53");
+            }
+
+            if (isDNS) {
+                const { write } = await handleUDPOutbound(webSocket, protocolHeader.version, log);
+                udpStreamWrite = write;
+                udpStreamWrite(protocolHeader.rawClientData);
+                return;
+            }
+
+            handleTCPOutbound(remoteSocketWrapper, protocolHeader.addressRemote, protocolHeader.portRemote,
+                protocolHeader.rawClientData, webSocket, protocolHeader.version, log);
         },
         close() { log('readableWebSocketStream closed'); },
         abort(reason) { log('readableWebSocketStream aborted', JSON.stringify(reason)); },
-    })).catch((err) => {
-        log("pipeTo error", err);
-        safeCloseWebSocket(webSocket);
-    });
+    })).catch((err) => log("pipeTo error", err));
 
     return new Response(null, { status: 101, webSocket: client });
 }
-
 
 export default {
     async fetch(request, env, ctx) {
@@ -1547,77 +1434,15 @@ export default {
                     }
                 });
             }
-
-            if (url.pathname === "/api/check") {
-                const target = url.searchParams.get("ip");
-                if (!target) {
-                    return new Response(JSON.stringify({ proxyip: false, message: "Missing ip parameter" }), {
-                        status: 400,
-                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-                    });
-                }
-
-                const [ip, portStr] = target.split(":");
-                const port = parseInt(portStr) || 443;
-                const startTime = Date.now();
-
-                try {
-                    const socket = connect({ hostname: ip, port: port });
-                    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
-                    await Promise.race([socket.opened, timeout]);
-                    const delay = Date.now() - startTime;
-                    await socket.close();
-
-                    let geoInfo = {};
-                    try {
-                        const geoRes = await fetch("http://ip-api.com" + "/json/" + ip + "?fields=status,country,countryCode,regionName,city,isp,org,as");
-                        if (geoRes.ok) {
-                            const geoData = await geoRes.json();
-                            if (geoData.status === "success") {
-                                geoInfo = {
-                                    country: geoData.countryCode || geoData.country || "",
-                                    region: geoData.regionName || "",
-                                    city: geoData.city || "",
-                                    asOrganization: geoData.isp || geoData.org || "",
-                                    asn: geoData.as ? geoData.as.split(" ")[0] : ""
-                                };
-                            }
-                        }
-                    } catch (_) {}
-
-                    return new Response(JSON.stringify({
-                        proxyip: true,
-                        ip: ip,
-                        port: port,
-                        delay: delay + "ms",
-                        ...geoInfo
-                    }), {
-                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-                    });
-                } catch (e) {
-                    return new Response(JSON.stringify({
-                        proxyip: false,
-                        ip: ip,
-                        port: port,
-                        delay: "N/A",
-                        error: e.message
-                    }), {
-                        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-                    });
-                }
-            }
             
             if (upgradeHeader === "websocket") {
-    prxIP = "";
-    globalThis.pxip = "";
-    const cleanPath = decodeURIComponent(url.pathname);
-    const proxyFromPath = await getProxyFromPath(cleanPath);
-    if (proxyFromPath) prxIP = proxyFromPath;
-    const pxip = cleanPath.match(/^\/([\d\.]+)[:=-](\d+)$/);
-    if (pxip) globalThis.pxip = pxip[1] + ":" + pxip[2];
-    return await websocketHandler(request);
-}
-      
+                const proxyFromPath = await getProxyFromPath(url.pathname);
+                if (proxyFromPath) prxIP = proxyFromPath;
+                const pxip = url.pathname.match(/^\/(.+[:=-]\d+)$/);
+                if (pxip) globalThis.pxip = pxip[1];
+                return await websocketHandler(request);
+            }
+            
             return new Response("Not Found", { status: 404 });
         } catch (err) {
             return new Response('Error: ' + err.toString(), { status: 500 });
